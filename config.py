@@ -1,0 +1,21 @@
+BOT_TOKEN = "8778957405:AAGCBthhdUUpRwrU5ET2KGrb-sv2_U6UnEw"
+
+ADMIN_ID = 6790551783
+
+BOT_NAME = "aceex shop"
+
+STORE_NAME = "TOKO ACEEX"
+
+PAYMENT = "DANA"
+
+DANA_NUMBER = "083124930818"
+
+DANA_NAME = "Virgi Yansah"
+
+OWNER = "@aceexshop"
+
+CHANNEL = ""
+
+GROUP = ""
+
+DB_NAME = "data/shop.db"

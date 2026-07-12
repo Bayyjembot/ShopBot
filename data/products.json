@@ -1,0 +1,17 @@
+[
+ {
+  "id":1,
+  "nama":"file 100 line",
+  "harga":5000
+ },
+ {
+  "id":2,
+  "nama":"file 200 line",
+  "harga":10000
+ },
+ {
+  "id":3,
+  "nama":"file 300 line",
+  "harga":15000
+ }
+]
