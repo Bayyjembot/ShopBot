@@ -19,3 +19,7 @@ CHANNEL = ""
 GROUP = ""
 
 DB_NAME = "data/shop.db"
+
+ADMIN_STATE = {}
+
+UPLOAD_STATE = {}

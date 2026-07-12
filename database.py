@@ -34,4 +34,14 @@ file TEXT
 )
 """)
 
+db.execute("""
+CREATE TABLE IF NOT EXISTS payments(
+id INTEGER PRIMARY KEY AUTOINCREMENT,
+order_id INTEGER,
+user_id INTEGER,
+photo TEXT,
+status TEXT
+)
+""")
+
 conn.commit()

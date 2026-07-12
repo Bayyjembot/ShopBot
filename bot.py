@@ -1,26 +1,47 @@
 import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 import sqlite3
-import json
 import config
+import product
+import order
+import os
 
 bot = telebot.TeleBot(config.BOT_TOKEN)
 
-db = sqlite3.connect(config.DB_NAME, check_same_thread=False)
+db = sqlite3.connect(
+    config.DB_NAME,
+    check_same_thread=False
+)
 cur = db.cursor()
-
-
-def load_products():
-    with open("data/products.json", "r", encoding="utf-8") as f:
-        return json.load(f)
 
 
 @bot.message_handler(commands=["start"])
 def start(message):
+
     kb = InlineKeyboardMarkup()
+
     kb.add(
-        InlineKeyboardButton("🛒 Produk", callback_data="produk")
+        InlineKeyboardButton(
+            "🛒 Produk",
+            callback_data="produk"
+        )
     )
+
+    if message.from_user.id == config.ADMIN_ID:
+
+        kb.add(
+            InlineKeyboardButton(
+                "📊 Dashboard",
+                callback_data="dashboard"
+            )
+        )
+
+        kb.add(
+    InlineKeyboardButton(
+        "📋 Orders",
+        callback_data="orders"
+    )
+)
 
     bot.send_message(
         message.chat.id,
@@ -28,80 +49,369 @@ def start(message):
         reply_markup=kb
     )
 
-
 @bot.callback_query_handler(func=lambda c: c.data == "produk")
-def produk(c):
+def daftar_produk(c):
 
-    produk = load_products()
+    data = product.semua_produk()
 
-    teks = "📦 Daftar Produk\n\n"
-
-    for p in produk:
-        teks += f"{p['id']}. {p['nama']}\n"
-        teks += f"Harga : Rp{p['harga']:,}\n\n"
-
-    bot.send_message(c.message.chat.id, teks)
-
-
-# ===========================
-# PANEL ADMIN
-# ===========================
-
-@bot.message_handler(commands=["admin"])
-def admin(message):
-
-    if message.from_user.id != config.ADMIN_ID:
-        bot.reply_to(message, "❌ Kamu bukan admin.")
+    if not data:
+        bot.send_message(
+            c.message.chat.id,
+            "📦 Belum ada produk."
+        )
         return
+
+    for p in data:
+
+        kb = InlineKeyboardMarkup()
+
+        kb.row(
+            InlineKeyboardButton(
+                "🛒 Beli",
+                callback_data=f"buy_{p[0]}"
+            )
+        )
+
+        if c.from_user.id == config.ADMIN_ID:
+
+            kb.row(
+    InlineKeyboardButton(
+        "✏️ Edit",
+        callback_data=f"edit_{p[0]}"
+    ),
+    InlineKeyboardButton(
+        "🗑 Hapus",
+        callback_data=f"hapus_{p[0]}"
+    )
+)
+
+        bot.send_message(
+            c.message.chat.id,
+            f"""📦 {p[1]}
+
+💰 Harga : Rp{p[2]:,}""",
+            reply_markup=kb
+        )
+@bot.callback_query_handler(func=lambda c: c.data.startswith("buy_"))
+def beli_produk(c):
+
+    produk_id = int(c.data.split("_")[1])
+
+    data = product.produk_id(produk_id)
+
+    if not data:
+        bot.answer_callback_query(
+            c.id,
+            "Produk tidak ditemukan."
+        )
+        return
+
+    username = c.from_user.username or "-"
+
+    id_order = order.buat_order(
+        c.from_user.id,
+        username,
+        produk_id
+    )
 
     kb = InlineKeyboardMarkup()
 
     kb.add(
-        InlineKeyboardButton("➕ Tambah Produk", callback_data="tambah")
+        InlineKeyboardButton(
+            "📷 Upload Bukti",
+            callback_data=f"upload_{id_order}"
+        )
     )
-
-    kb.add(
-        InlineKeyboardButton("📦 Daftar Produk", callback_data="list")
-    )
-
-    kb.add(
-        InlineKeyboardButton("📊 Total Order", callback_data="order")
-    )
-
-    bot.send_message(
-        message.chat.id,
-        "👤 PANEL ADMIN",
-        reply_markup=kb
-    )
-
-
-@bot.callback_query_handler(func=lambda c: c.data == "list")
-def list_produk(c):
-
-    produk = load_products()
-
-    teks = "📦 Produk\n\n"
-
-    for p in produk:
-        teks += f"ID : {p['id']}\n"
-        teks += f"Nama : {p['nama']}\n"
-        teks += f"Harga : Rp{p['harga']:,}\n\n"
-
-    bot.send_message(c.message.chat.id, teks)
-
-
-@bot.callback_query_handler(func=lambda c: c.data == "order")
-def total_order(c):
-
-    cur.execute("SELECT COUNT(*) FROM orders")
-
-    jumlah = cur.fetchone()[0]
 
     bot.send_message(
         c.message.chat.id,
-        f"📊 Total Order : {jumlah}"
+        f"""🛒 ORDER BERHASIL
+
+🆔 Order : #{id_order}
+
+📦 Produk : {data[1]}
+
+💰 Harga : Rp{data[2]:,}
+
+━━━━━━━━━━━━━━
+
+Silakan transfer ke:
+
+💳 {config.PAYMENT}
+{config.DANA_NUMBER}
+
+👤 {config.DANA_NAME}
+""",
+        reply_markup=kb
     )
 
+@bot.callback_query_handler(func=lambda c: c.data.startswith("upload_"))
+def upload_bukti(c):
+
+    order_id = int(c.data.split("_")[1])
+
+    config.UPLOAD_STATE[c.from_user.id] = order_id
+
+    bot.send_message(
+        c.message.chat.id,
+        "📷 Silakan kirim foto bukti pembayaran."
+    )
+
+@bot.message_handler(content_types=['photo'])
+def terima_bukti(message):
+
+    if message.from_user.id not in config.UPLOAD_STATE:
+        return
+
+    order_id = config.UPLOAD_STATE[message.from_user.id]
+
+    del config.UPLOAD_STATE[message.from_user.id]
+
+    username = message.from_user.username or "-"
+
+    kb = InlineKeyboardMarkup()
+
+    kb.row(
+        InlineKeyboardButton(
+            "✅ Approve",
+            callback_data=f"approve_{order_id}"
+        ),
+        InlineKeyboardButton(
+            "❌ Tolak",
+            callback_data=f"reject_{order_id}"
+        )
+    )
+
+    bot.send_photo(
+        config.ADMIN_ID,
+        message.photo[-1].file_id,
+        caption=f"""🧾 BUKTI PEMBAYARAN
+
+Order : #{order_id}
+
+User : @{username}
+ID : {message.from_user.id}
+""",
+        reply_markup=kb
+    )
+
+    bot.reply_to(
+        message,
+        "✅ Bukti pembayaran berhasil dikirim ke admin."
+    )
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("approve_"))
+def approve(c):
+
+    order_id = int(c.data.split("_")[1])
+
+    data = order.detail_order(order_id)
+
+    if not data:
+        bot.answer_callback_query(
+            c.id,
+            "Order tidak ditemukan."
+        )
+        return
+
+    user_id = data[0]
+    nama_file = data[2]
+
+    path = os.path.join("files", nama_file)
+
+    if not os.path.exists(path):
+
+        bot.send_message(
+            c.message.chat.id,
+            "❌ File tidak ditemukan."
+        )
+
+        return
+
+    with open(path, "rb") as f:
+
+        bot.send_document(
+            user_id,
+            f,
+            caption="✅ Pembayaran diterima.\n\nTerima kasih telah berbelanja."
+        )
+
+    bot.edit_message_caption(
+        chat_id=c.message.chat.id,
+        message_id=c.message.message_id,
+        caption=c.message.caption + "\n\n✅ PEMBAYARAN DISETUJUI"
+    )
+
+    bot.answer_callback_query(
+        c.id,
+        "Berhasil."
+    )
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("hapus_"))
+def hapus_produk(c):
+
+    if c.from_user.id != config.ADMIN_ID:
+        bot.answer_callback_query(
+            c.id,
+            "❌ Kamu bukan admin."
+        )
+        return
+
+    produk_id = int(c.data.split("_")[1])
+
+    data = product.produk_id(produk_id)
+
+    if not data:
+        bot.answer_callback_query(
+            c.id,
+            "Produk tidak ditemukan."
+        )
+        return
+
+    product.hapus_produk(produk_id)
+
+    bot.edit_message_text(
+        f"""🗑 Produk berhasil dihapus.
+
+📦 {data[1]}""",
+        c.message.chat.id,
+        c.message.message_id
+    )
+
+    bot.answer_callback_query(
+        c.id,
+        "Berhasil dihapus."
+    )
+
+@bot.callback_query_handler(func=lambda c: c.data == "dashboard")
+def dashboard(c):
+
+    if c.from_user.id != config.ADMIN_ID:
+        return
+
+    total_produk = len(product.semua_produk())
+    total_order = len(order.semua_order())
+
+    kb = InlineKeyboardMarkup()
+
+    kb.row(
+        InlineKeyboardButton(
+            "➕ Tambah Produk",
+            callback_data="add_product"
+        )
+    )
+
+    kb.row(
+        InlineKeyboardButton(
+            "📋 Orders",
+            callback_data="orders"
+        )
+    )
+
+    bot.send_message(
+        c.message.chat.id,
+        f"""📊 DASHBOARD ADMIN
+
+📦 Total Produk : {total_produk}
+
+🛒 Total Order : {total_order}
+""",
+        reply_markup=kb
+    )
+
+@bot.callback_query_handler(func=lambda c: c.data == "add_product")
+def add_product(c):
+
+    if c.from_user.id != config.ADMIN_ID:
+        return
+
+    config.ADMIN_STATE[c.from_user.id] = {
+        "step": "nama"
+    }
+
+    bot.send_message(
+        c.message.chat.id,
+        "📦 Masukkan nama produk:"
+    )
+
+@bot.message_handler(func=lambda m: m.from_user.id in config.ADMIN_STATE)
+def admin_input(message):
+
+    state = config.ADMIN_STATE[message.from_user.id]
+
+    if state["step"] == "nama":
+
+        state["nama"] = message.text
+        state["step"] = "harga"
+
+        bot.reply_to(
+            message,
+            "💰 Masukkan harga produk:"
+        )
+
+    elif state["step"] == "harga":
+
+        if not message.text.isdigit():
+
+            bot.reply_to(
+                message,
+                "❌ Harga harus berupa angka."
+            )
+            return
+
+        state["harga"] = int(message.text)
+        state["step"] = "file"
+
+        bot.reply_to(
+            message,
+            "📄 Sekarang kirim file TXT sebagai Dokumen."
+        )
+
+@bot.message_handler(content_types=["document"])
+def admin_file(message):
+
+    if message.from_user.id not in config.ADMIN_STATE:
+        return
+
+    state = config.ADMIN_STATE[message.from_user.id]
+
+    if state["step"] != "file":
+        return
+
+    file_info = bot.get_file(message.document.file_id)
+
+    data = bot.download_file(file_info.file_path)
+
+    os.makedirs("files", exist_ok=True)
+
+    nama_file = message.document.file_name
+
+    path = os.path.join("files", nama_file)
+
+    with open(path, "wb") as f:
+        f.write(data)
+
+    cur.execute(
+        """
+        INSERT INTO products
+        (nama,harga,file)
+        VALUES(?,?,?)
+        """,
+        (
+            state["nama"],
+            state["harga"],
+            nama_file
+        )
+    )
+
+    db.commit()
+
+    del config.ADMIN_STATE[message.from_user.id]
+
+    bot.reply_to(
+        message,
+        "✅ Produk berhasil ditambahkan."
+    )
 
 print("Bot berjalan...")
 
