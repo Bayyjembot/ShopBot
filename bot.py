@@ -5,6 +5,7 @@ import config
 import product
 import order
 import os
+import admin
 
 bot = telebot.TeleBot(config.BOT_TOKEN)
 
@@ -37,17 +38,20 @@ def start(message):
         )
 
         kb.add(
-    InlineKeyboardButton(
-        "📋 Orders",
-        callback_data="orders"
-    )
-)
+            InlineKeyboardButton(
+                "📋 Orders",
+                callback_data="orders"
+            )
+        )
 
     bot.send_message(
         message.chat.id,
         f"Selamat datang di {config.STORE_NAME}",
         reply_markup=kb
     )
+
+    if message.from_user.id == config.ADMIN_ID:
+        admin.menu_admin(bot, message.chat.id)
 
 @bot.callback_query_handler(func=lambda c: c.data == "produk")
 def daftar_produk(c):
