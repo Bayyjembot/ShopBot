@@ -45,3 +45,52 @@ def hapus_produk(id_produk):
     WHERE id=?
     """, (id_produk,))
     conn.commit()
+
+def hitung_stok(nama_file):
+
+    import os
+
+    path = os.path.join("files", nama_file)
+
+    if not os.path.exists(path):
+        return 0
+
+    if jenis_produk(nama_file) != "txt":
+        return 1
+
+    with open(path, "r", encoding="utf-8") as f:
+        return len([x for x in f.readlines() if x.strip()])
+
+def ambil_akun(nama_file):
+
+    import os
+
+    path = os.path.join("files", nama_file)
+
+    if not os.path.exists(path):
+        return None
+
+    with open(path, "r", encoding="utf-8") as f:
+        akun = [x.strip() for x in f.readlines() if x.strip()]
+
+    if not akun:
+        return None
+
+    akun_pertama = akun.pop(0)
+
+    with open(path, "w", encoding="utf-8") as f:
+        for a in akun:
+            f.write(a + "\n")
+
+    return akun_pertama
+
+def jenis_produk(nama_file):
+
+    import os
+
+    ext = os.path.splitext(nama_file)[1].lower()
+
+    if ext == ".txt":
+        return "txt"
+
+    return "file"

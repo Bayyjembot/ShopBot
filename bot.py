@@ -68,6 +68,7 @@ def daftar_produk(c):
     for p in data:
 
         kb = InlineKeyboardMarkup()
+        stok = product.hitung_stok(p[3])
 
         kb.row(
             InlineKeyboardButton(
@@ -93,7 +94,9 @@ def daftar_produk(c):
         c.message.chat.id,
         f"""📦 {p[1]}
 
-💰 Harga : Rp{p[2]:,}""",
+💰 Harga : Rp{p[2]:,}
+
+📦 Stok : {stok} akun""",
         reply_markup=kb
     )
 
@@ -230,16 +233,45 @@ def approve(c):
             c.message.chat.id,
             "❌ File tidak ditemukan."
         )
-
         return
 
-    with open(path, "rb") as f:
+    if product.jenis_produk(nama_file) == "txt":
 
-        bot.send_document(
+        akun = product.ambil_akun(nama_file)
+
+        if akun is None:
+
+            bot.send_message(
+                c.message.chat.id,
+                "❌ Stok produk habis."
+            )
+            return
+
+        bot.send_message(
             user_id,
-            f,
-            caption="✅ Pembayaran diterima.\n\nTerima kasih telah berbelanja."
+            f"""✅ Pembayaran diterima.
+
+Berikut akun Anda:
+
+{akun}
+
+Terima kasih telah berbelanja."""
         )
+
+    else:
+
+        with open(path, "rb") as f:
+
+            bot.send_document(
+                user_id,
+                f,
+                caption="✅ Pembayaran diterima.\n\nTerima kasih telah berbelanja."
+            )
+
+    order.update_status(
+        order_id,
+        "SELESAI"
+    )
 
     bot.edit_message_caption(
         chat_id=c.message.chat.id,
