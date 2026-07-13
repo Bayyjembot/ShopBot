@@ -23,3 +23,5 @@ DB_NAME = "data/shop.db"
 ADMIN_STATE = {}
 
 UPLOAD_STATE = {}
+
+EDIT_STATE = {}

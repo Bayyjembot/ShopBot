@@ -31,16 +31,21 @@ def buat_order(user_id, username, produk_id):
 
 def semua_order():
 
-    db.execute(
-        """
-        SELECT *
-        FROM orders
-        ORDER BY id DESC
-        """
-    )
+    db.execute("""
+    SELECT
+        orders.id,
+        orders.telegram_id,
+        orders.username,
+        products.nama,
+        products.harga,
+        orders.status
+    FROM orders
+    JOIN products
+    ON orders.produk_id = products.id
+    ORDER BY orders.id DESC
+    """)
 
     return db.fetchall()
-
 
 def update_status(id_order, status):
 

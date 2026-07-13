@@ -114,7 +114,11 @@ def beli_produk(c):
         )
         return
 
-    username = c.from_user.username or "-"
+    username = (
+        "@" + c.from_user.username
+        if c.from_user.username
+        else c.from_user.first_name
+    )
 
     id_order = order.buat_order(
         c.from_user.id,
@@ -371,8 +375,33 @@ def add_product(c):
         "📦 Masukkan nama produk:"
     )
 
-@bot.message_handler(func=lambda m: m.from_user.id in config.ADMIN_STATE)
+@bot.message_handler(func=lambda m: m.from_user.id in config.ADMIN_STATE or m.from_user.id in config.EDIT_STATE)
 def admin_input(message):
+
+    # ===== EDIT PRODUK =====
+    if message.from_user.id in config.EDIT_STATE:
+
+        state = config.EDIT_STATE[message.from_user.id]
+
+        if state["mode"] == "nama":
+
+            product.update_nama(
+                state["id"],
+                message.text
+            )
+
+            del config.EDIT_STATE[message.from_user.id]
+
+            bot.reply_to(
+                message,
+                "✅ Nama produk berhasil diubah."
+            )
+
+            return
+
+        # ===== TAMBAH PRODUK =====
+    if message.from_user.id not in config.ADMIN_STATE:
+        return
 
     state = config.ADMIN_STATE[message.from_user.id]
 
@@ -401,7 +430,7 @@ def admin_input(message):
 
         bot.reply_to(
             message,
-            "📄 Sekarang kirim file TXT sebagai Dokumen."
+            "📄 Sekarang kirim file TXT/CONF sebagai Dokumen."
         )
 
 @bot.message_handler(content_types=["document"])
@@ -500,6 +529,55 @@ def edit_produk(c):
 💰 Rp{data[2]:,}
 """,
         reply_markup=kb
+    )
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("editnama_"))
+def edit_nama(c):
+
+    if c.from_user.id != config.ADMIN_ID:
+        return
+
+    produk_id = int(c.data.split("_")[1])
+
+    config.EDIT_STATE[c.from_user.id] = {
+        "id": produk_id,
+        "mode": "nama"
+    }
+
+    bot.send_message(
+        c.message.chat.id,
+        "✏️ Kirim nama produk yang baru:"
+    )
+
+@bot.callback_query_handler(func=lambda c: c.data == "orders")
+def daftar_orders(c):
+
+    if c.from_user.id != config.ADMIN_ID:
+        return
+
+    data = order.semua_order()
+
+    if not data:
+        bot.send_message(
+            c.message.chat.id,
+            "📭 Belum ada order."
+        )
+        return
+
+    teks = "📋 DAFTAR ORDER\n\n"
+
+    for o in data:
+
+        teks += f"""🆔 #{o[0]}
+👤 {o[2]}
+📦 Produk : {o[3]}
+💰 Harga : Rp{o[4]:,}
+📌 Status : {o[5]}
+"""
+
+    bot.send_message(
+        c.message.chat.id,
+        teks
     )
 
 print("Bot berjalan...")

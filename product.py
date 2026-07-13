@@ -94,3 +94,34 @@ def jenis_produk(nama_file):
         return "txt"
 
     return "file"
+
+def update_nama(id_produk, nama):
+
+    db.execute("""
+    UPDATE products
+    SET nama=?
+    WHERE id=?
+    """, (nama, id_produk))
+
+    conn.commit()
+
+def update_harga(id_produk, harga):
+
+    db.execute("""
+    UPDATE products
+    SET harga=?
+    WHERE id=?
+    """, (harga, id_produk))
+
+    conn.commit()
+
+
+def update_file(id_produk, file):
+
+    db.execute("""
+    UPDATE products
+    SET file=?
+    WHERE id=?
+    """, (file, id_produk))
+
+    conn.commit()
