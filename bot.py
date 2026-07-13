@@ -67,31 +67,32 @@ def daftar_produk(c):
 
         kb.row(
             InlineKeyboardButton(
-                "🛒 Beli",
-                callback_data=f"buy_{p[0]}"
+            "🛒 Beli",
+            callback_data=f"buy_{p[0]}"
+        )
+    )
+
+    if c.from_user.id == config.ADMIN_ID:
+
+        kb.row(
+            InlineKeyboardButton(
+                "✏️ Edit",
+                callback_data=f"edit_{p[0]}"
+            ),
+            InlineKeyboardButton(
+                "🗑 Hapus",
+                callback_data=f"hapus_{p[0]}"
             )
         )
 
-        if c.from_user.id == config.ADMIN_ID:
-
-            kb.row(
-    InlineKeyboardButton(
-        "✏️ Edit",
-        callback_data=f"edit_{p[0]}"
-    ),
-    InlineKeyboardButton(
-        "🗑 Hapus",
-        callback_data=f"hapus_{p[0]}"
-    )
-)
-
-        bot.send_message(
-            c.message.chat.id,
-            f"""📦 {p[1]}
+    bot.send_message(
+        c.message.chat.id,
+        f"""📦 {p[1]}
 
 💰 Harga : Rp{p[2]:,}""",
-            reply_markup=kb
-        )
+        reply_markup=kb
+    )
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith("buy_"))
 def beli_produk(c):
 
@@ -411,6 +412,58 @@ def admin_file(message):
     bot.reply_to(
         message,
         "✅ Produk berhasil ditambahkan."
+    )
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("edit_"))
+def edit_produk(c):
+
+    if c.from_user.id != config.ADMIN_ID:
+        return
+
+    produk_id = int(c.data.split("_")[1])
+
+    data = product.produk_id(produk_id)
+
+    if not data:
+
+        bot.answer_callback_query(
+            c.id,
+            "Produk tidak ditemukan."
+        )
+        return
+
+    kb = InlineKeyboardMarkup()
+
+    kb.row(
+        InlineKeyboardButton(
+            "✏️ Ubah Nama",
+            callback_data=f"editnama_{produk_id}"
+        )
+    )
+
+    kb.row(
+        InlineKeyboardButton(
+            "💰 Ubah Harga",
+            callback_data=f"editharga_{produk_id}"
+        )
+    )
+
+    kb.row(
+        InlineKeyboardButton(
+            "📄 Ganti File",
+            callback_data=f"editfile_{produk_id}"
+        )
+    )
+
+    bot.send_message(
+        c.message.chat.id,
+        f"""✏️ EDIT PRODUK
+
+📦 {data[1]}
+
+💰 Rp{data[2]:,}
+""",
+        reply_markup=kb
     )
 
 print("Bot berjalan...")
